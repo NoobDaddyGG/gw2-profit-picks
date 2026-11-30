@@ -32,7 +32,7 @@ test('craft skips untradable ingredients, thin demand and losses', () => {
 });
 
 test('craft keeps best recipe per item', () => {
-  const prices = new Map([P(1, 9000, 10001), P(2, 900, 1000), P(3, 100, 200)]);
+  const prices = new Map([P(1, 9000, 10001), P(2, 4900, 5000), P(3, 3900, 4000)]);
   const recipes = [
     { id: 1, output_item_id: 1, ingredients: [{ type: 'Item', id: 2, count: 1 }] },
     { id: 2, output_item_id: 1, ingredients: [{ type: 'Item', id: 3, count: 1 }] },

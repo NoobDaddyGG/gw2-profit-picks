@@ -1,0 +1,32 @@
+name: Update picks
+on:
+  schedule:
+    - cron: '7 * * * *'      # hourly refresh
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: picks
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test test/profit.test.mjs
+      - run: node scripts/build-data.mjs
+      - name: Commit data
+        run: |
+          git config user.name "picks-bot"
+          git config user.email "picks-bot@users.noreply.github.com"
+          git add docs/data.json
+          git diff --cached --quiet || (git commit -m "Update picks" && git push)
+      - name: Daily Discord post (first run after reset)
+        if: github.event_name == 'schedule' && vars.DISCORD_ENABLED == 'true'
+        run: |
+          if [ "$(date -u +%H)" = "00" ]; then node scripts/post-daily.mjs; else echo "Not reset hour"; fi
+        env:
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          PAGE_URL: ${{ vars.PAGE_URL }}
+          LIST_SECRET: ${{ secrets.LIST_SECRET }}

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GW2 Profit Picks</title>
+<meta name="description" content="What to craft or flip for profit in Guild Wars 2 right now. Updated hourly, free daily Discord post for your guild.">
+<style>
+  :root { --bg:#f7f5f0; --card:#fff; --ink:#1d1b16; --muted:#6b665a; --gold:#a8861a; --line:#e4dfd3; --good:#2f7d32; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#15140f; --card:#1f1d17; --ink:#eeeadf; --muted:#a39d8c; --gold:#d9b64a; --line:#353127; --good:#6cc070; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin:0; font-size: 28px; } h1 span { color: var(--gold); }
+  .sub { color: var(--muted); margin: 4px 0 20px; }
+  .tabs { display:flex; gap:8px; margin-bottom:12px; }
+  .tabs button { border:1px solid var(--line); background:var(--card); color:var(--ink); padding:8px 14px; border-radius:8px; cursor:pointer; font:inherit; }
+  .tabs button[aria-selected=true] { border-color: var(--gold); color: var(--gold); font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:20px; overflow-x:auto; }
+  table { width:100%; border-collapse: collapse; min-width: 560px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight:500; font-size: 13px; }
+  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
+  td.profit { color: var(--good); font-weight:600; }
+  div.item { display:flex; align-items:center; gap:8px; white-space: normal; }
+  div.item img { width:28px; height:28px; border-radius:4px; }
+  .tag { font-size:12px; color:var(--muted); }
+  form { display:flex; gap:8px; flex-wrap:wrap; }
+  input { flex:1 1 320px; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
+  form button { padding:10px 16px; border:0; border-radius:8px; background:var(--gold); color:#fff; font-weight:600; cursor:pointer; }
+  #msg { margin-top:8px; color: var(--muted); }
+  footer { color: var(--muted); font-size: 13px; }
+  footer a { color: var(--gold); }
+</style>
+</head>
+<body>
+<main>
+  <h1>GW2 <span>Profit Picks</span></h1>
+  <p class="sub">What to craft or flip on the Trading Post right now. Profit is after the 15% fee. <span id="updated"></span></p>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="crafts">🔨 Crafts</button>
+    <button role="tab" aria-selected="false" data-tab="flips">💱 Flips</button>
+  </div>
+  <div class="card"><table id="table"></table></div>
+
+  <div class="card" id="discord">
+    <h2 style="margin-top:0;font-size:18px">Get the top 5 in your guild's Discord every day</h2>
+    <p class="tag">No bot to install. In Discord: Channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL. Paste it here.</p>
+    <form id="sub">
+      <input name="webhook" placeholder="https://discord.com/api/webhooks/..." required>
+      <button>Send daily picks</button>
+    </form>
+    <div id="msg"></div>
+  </div>
+
+  <footer>
+    Crafts assume you buy ingredients from sell listings and list the result 1c under the lowest price. Flips assume a buy order 1c above the top order. Prices move, so check in game first.
+    Data from the official Guild Wars 2 API. Not affiliated with ArenaNet.<br>
+    Made by <a id="brand" href="#">NoobDaddyGG</a>.
+  </footer>
+</main>
+<script>
+const WORKER_URL = 'https://gw2-profit-picks.REPLACE.workers.dev';
+const CHANNEL_URL = 'https://github.com/NoobDaddyGG/gw2-profit-picks';
+document.getElementById('brand').href = CHANNEL_URL;
+if (WORKER_URL.includes('REPLACE')) document.getElementById('discord').hidden = true;
+
+const coins = (c) => { const s = c < 0 ? '-' : ''; c = Math.abs(Math.round(c));
+  const g = Math.floor(c / 1e4), si = Math.floor(c % 1e4 / 100), cu = c % 100;
+  return s + [g && g + 'g', (g || si) && si + 's', cu + 'c'].filter(Boolean).join(' '); };
+const pct = (x) => Math.round(x * 100) + '%';
+const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const item = (x) => `<td><div class="item">${x.icon ? `<img src="${esc(x.icon)}" alt="" loading="lazy">` : ''}<span>${esc(x.name)}</span></div></td>`;
+
+const views = {
+  crafts: { head: ['Item', 'Discipline', 'Cost', 'Sells for', 'Profit', 'ROI', 'Buy orders'],
+    row: (x) => `${item(x)}<td>${esc(x.disciplines.join(', '))} ${x.rating}${x.needs_sheet ? ' <span class="tag">(recipe sheet)</span>' : ''}</td>
+      <td class="num">${coins(x.cost)}</td><td class="num">${coins(x.revenue)}</td><td class="num profit">${coins(x.profit)}</td>
+      <td class="num">${pct(x.roi)}</td><td class="num">${x.demand.toLocaleString()}</td>` },
+  flips: { head: ['Item', 'Buy at', 'Sell at', 'Profit', 'ROI', 'Buy orders', 'Listings'],
+    row: (x) => `${item(x)}<td class="num">${coins(x.buy)}</td><td class="num">${coins(x.sell)}</td><td class="num profit">${coins(x.profit)}</td>
+      <td class="num">${pct(x.roi)}</td><td class="num">${x.demand.toLocaleString()}</td><td class="num">${x.supply.toLocaleString()}</td>` },
+};
+
+let data;
+function show(tab) {
+  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  const v = views[tab];
+  document.getElementById('table').innerHTML =
+    `<tr>${v.head.map((h, i) => `<th class="${i > 1 || (tab === 'flips' && i) ? 'num' : ''}">${h}</th>`).join('')}</tr>` +
+    (data[tab].length ? data[tab].map((x) => `<tr>${v.row(x)}</tr>`).join('') : '<tr><td colspan="7">Nothing profitable right now.</td></tr>');
+}
+document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => show(b.dataset.tab));
+
+fetch('data.json', { cache: 'no-store' }).then((r) => r.json()).then((d) => {
+  data = d;
+  const mins = Math.round((Date.now() - new Date(d.updated)) / 60000);
+  document.getElementById('updated').textContent = `Updated ${mins < 1 ? 'just now' : mins + ' min ago'}.`;
+  show('crafts');
+}).catch(() => { document.getElementById('table').innerHTML = '<tr><td>Could not load prices. Try again in a minute.</td></tr>'; });
+
+document.getElementById('sub').onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  msg.textContent = 'Checking…';
+  try {
+    const r = await fetch(WORKER_URL + '/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ webhook: e.target.webhook.value }) });
+    const j = await r.json();
+    msg.textContent = j.message || j.error;
+    if (r.ok) e.target.reset();
+  } catch { msg.textContent = 'Something went wrong. Try again later.'; }
+};
+</script>
+</body>
+</html>

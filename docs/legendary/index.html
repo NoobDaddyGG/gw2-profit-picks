@@ -84,8 +84,8 @@
   </footer>
 </main>
 <script type="module">
-import { readAccount, locations } from './planner.js';
-import { rankAll, fetchPrices } from './rank.js';
+import { readAccount, locations } from './planner.js?v=6';
+import { rankAll, fetchPrices } from './rank.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

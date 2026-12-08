@@ -27,7 +27,7 @@ export function rankAll(data, holdings, owned, prices) {
     const p = plan(id, data.recipes, holdings, undefined, prices);
     const blockers = [], currencies = [];
     let gold = 0, haveValue = 0, needValue = 0;
-    for (const [i, n] of p.used) haveValue += n * (cost(i) || 0);
+    for (const [i, n] of p.used) { const c = cost(i); if (Number.isFinite(c)) haveValue += n * c; }
     for (const [i, n] of p.missing) {
       const g = GATES[name(i)];
       if (g) blockers.push({ id: i, need: n, why: g.why, days: DAY(g, n) });
@@ -45,8 +45,8 @@ export function rankAll(data, holdings, owned, prices) {
     const covered = haveValue + needValue ? haveValue / (haveValue + needValue) : 0;
     rows.push({ id, name: name(id), owned: owned.has(id), days, gold: Math.round(gold), covered, unknown: blockers.filter((b) => b.days === null).length, blockers, currencies, plan: p });
   }
-  // Not owned first; fewest days; fewest unknown-source items; then least gold.
-  rows.sort((a, b) => a.owned - b.owned || a.days - b.days || a.unknown - b.unknown || a.gold - b.gold);
+  // Not owned first; fully known plans first; fewest days; fewest unknown-source items; then least gold.
+  rows.sort((a, b) => a.owned - b.owned || (a.unknown > 0) - (b.unknown > 0) || a.days - b.days || a.unknown - b.unknown || a.gold - b.gold);
   return rows;
 }
 

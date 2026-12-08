@@ -17,13 +17,13 @@ Profit maths (all picks must also trade daily: crafts sell 20+ a day, flips 50+ 
 
 ### Stage 1: the web page (owner: about 2 minutes)
 1. On GitHub, create an **empty public repository** called `gw2-profit-picks` under NoobDaddyGG. Don't add a README. Public repos get free unlimited Actions minutes.
-2. Tell Claude. Claude then pushes the code, turns on GitHub Pages (from `/docs`), and starts the first data run.
+2. Push the code, turn on GitHub Pages (from `/docs`), and start the first data run.
 3. The page goes live at `https://noobdaddygg.github.io/gw2-profit-picks/` after the owner approves it.
 
 ### Stage 2: the daily Discord posts (later, once the page has users)
 1. The owner creates a free Cloudflare account.
-2. Claude deploys the worker from the owner's PC (`npx wrangler login`, then `kv namespace create`, `secret put LIST_SECRET` and `deploy`), with the owner approving the browser sign-in once.
-3. In repo settings, Claude sets the variables `WORKER_URL`, `PAGE_URL` and `DISCORD_ENABLED=true`, plus the secret `LIST_SECRET`, and puts the worker URL into `docs/index.html`.
+2. Deploy the worker (`npx wrangler login`, then `kv namespace create`, `secret put LIST_SECRET` and `deploy`).
+3. In repo settings, set the variables `WORKER_URL`, `PAGE_URL` and `DISCORD_ENABLED=true`, plus the secret `LIST_SECRET`, and put the worker URL into `docs/index.html`.
 
 Until stage 2, the signup box on the page is hidden behind the placeholder URL, and the daily post step is skipped.
 
@@ -39,5 +39,5 @@ Code: MIT licence. Guild Wars 2 © ArenaNet; not affiliated.
 - Code: MIT (see LICENSE).
 - `docs/legendary/recipes.json` and `docs/legendary/vendors.json` contain data derived from the [Guild Wars 2 Wiki](https://wiki.guildwars2.com) (Mystic Forge recipes, vendor costs). That part is available under the [GNU FDL 1.3](https://www.gnu.org/licenses/fdl-1.3.html), credited to the wiki's contributors.
 - Daily trade volumes: [DataWars2](https://datawars2.ie).
-- Unofficial fan project, free and non-commercial, built with AI assistance (Claude).
+- Unofficial fan project, free and non-commercial, built with AI assistance.
 - © ArenaNet LLC. All rights reserved. NCSOFT, ArenaNet, Guild Wars, Guild Wars 2, GW2, Heart of Thorns, Path of Fire, End of Dragons, Secrets of the Obscure, Janthir Wilds, Visions of Eternity, and all associated logos, designs, and composite marks are trademarks or registered trademarks of NCSOFT Corporation. All other trademarks are the property of their respective owners.

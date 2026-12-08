@@ -29,3 +29,8 @@ Until stage 2, the signup box on the page is hidden behind the placeholder URL, 
 
 ## Tests
 `node --test test/profit.test.mjs`
+
+## Legendary Planner (in progress)
+`scripts/build-legendary.mjs` (daily, `.github/workflows/legendary.yml`) builds `docs/legendary/recipes.json`: the full recipe tree of every legendary, from the official API (crafting) plus Mystic Forge recipes from the [Guild Wars 2 Wiki](https://wiki.guildwars2.com) (credit to its editors). The planner page reads the player's API key **in their browser only**; it is never sent anywhere else.
+
+Code: MIT licence. Guild Wars 2 © ArenaNet; not affiliated.

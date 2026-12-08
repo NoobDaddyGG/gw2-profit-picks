@@ -9,13 +9,13 @@ const WIKI = 'https://wiki.guildwars2.com/api.php?format=json&action=ask&query='
 
 async function wikiMysticForge() {
   const rows = [];
-  for (let offset = 0; offset < 20000; offset += 500) {
-    const q = `[[Has context::Recipe]][[Has recipe source::Mystic forge]]|?Has output game id|?Has output quantity|?Has ingredient with id|limit=500|offset=${offset}`;
-    const { data } = await get(WIKI + encodeURIComponent(q), 3);
+  for (let offset = 0; offset < 20000; offset += 200) {
+    const q = `[[Has context::Recipe]][[Has recipe source::Mystic forge]]|?Has output game id|?Has output quantity|?Has ingredient with id|limit=200|offset=${offset}`;
+    const { data } = await get(WIKI + encodeURIComponent(q), 7);
     const batch = Object.values(data.query?.results || {});
     rows.push(...batch);
     if (!data['query-continue-offset']) break;
-    await sleep(1000);
+    await sleep(3000); // be gentle with the wiki
   }
   return rows;
 }

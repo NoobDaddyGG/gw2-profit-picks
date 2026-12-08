@@ -70,11 +70,20 @@ for (const [id, v] of await names(extra)) info.set(id, v);
 // Collections and achievements that reward tree items (e.g. Glimpse for Vision), with prerequisites.
 // Paging /v2/achievements returns 500s, so fetch the id list and then batches of 200 ids.
 const achIds = (await get(`${API}/achievements`)).data;
+// Some ids make the whole batch fail with 500: split the batch until the bad ids are isolated and skipped.
 const achList = [];
-for (let i = 0; i < achIds.length; i += 200) {
-  achList.push(...(await get(`${API}/achievements?ids=${achIds.slice(i, i + 200).join(',')}`, 6)).data);
+let achSkipped = 0;
+async function achBatch(ids) {
+  try { achList.push(...(await get(`${API}/achievements?ids=${ids.join(',')}`, 2)).data); }
+  catch (e) {
+    if (ids.length === 1) { achSkipped++; return; }
+    const h = Math.ceil(ids.length / 2);
+    await achBatch(ids.slice(0, h)); await achBatch(ids.slice(h));
+  }
   await sleep(250);
 }
+for (let i = 0; i < achIds.length; i += 200) await achBatch(achIds.slice(i, i + 200));
+console.log('achievements', achList.length, 'skipped', achSkipped);
 const { ach, achFor } = linkAchievements(achList, treeIds(tree));
 const bitItems = [...new Set(Object.values(ach).flatMap((a) => a.bits.filter((b) => b[0] === 'i').map((b) => b[1])))].filter((id) => !info.has(id));
 for (const [id, v] of await names(bitItems)) info.set(id, v);

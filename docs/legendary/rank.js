@@ -1,5 +1,5 @@
 // Ranks every legendary for one account: days to finish first (time gates), then gold.
-import { plan, unitCosts } from './planner.js?v=8';
+import { plan, unitCosts } from './planner.js?v=9';
 
 // Time gates, matched by item name. Rates are per account and are estimates for a regular player.
 // daily: crafting limit per day. perDay: typical earn rate per day. Leaves with no price and
@@ -91,11 +91,21 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
 export async function fetchPrices(data, fetchFn = fetch) {
   const ids = [...new Set([...Object.keys(data.items)].filter((k) => /^\d+$/.test(k)))];
   const prices = new Map();
-  for (let i = 0; i < ids.length; i += 200) {
-    const r = await fetchFn(`https://api.guildwars2.com/v2/commerce/prices?ids=${ids.slice(i, i + 200).join(',')}`);
-    if (!r.ok && r.status !== 206 && r.status !== 404) throw new Error(`prices: ${r.status}`);
-    const list = r.status === 404 ? [] : await r.json();
-    for (const p of list) if (p.sells?.unit_price) prices.set(p.id, p.sells.unit_price);
-  }
+  // The prices endpoint sometimes answers 404/5xx for a valid batch: retry, then split the batch.
+  const batch = async (list, depth = 0) => {
+    for (let t = 0; t < 3; t++) {
+      const r = await fetchFn(`https://api.guildwars2.com/v2/commerce/prices?ids=${list.join(',')}`).catch(() => null);
+      if (r && (r.ok || r.status === 206)) {
+        for (const p of await r.json()) if (p.sells?.unit_price) prices.set(p.id, p.sells.unit_price);
+        return;
+      }
+      await new Promise((res) => setTimeout(res, 400 * (t + 1)));
+    }
+    if (list.length > 1 && depth < 4) {
+      const h = Math.ceil(list.length / 2);
+      await batch(list.slice(0, h), depth + 1); await batch(list.slice(h), depth + 1);
+    }
+  };
+  for (let i = 0; i < ids.length; i += 200) await batch(ids.slice(i, i + 200));
   return prices;
 }

@@ -1,7 +1,7 @@
 // Daily job: build the recipe trees for every legendary.
 // Sources: official API (crafting recipes, legendary list, names) + GW2 wiki (Mystic Forge recipes).
 // Writes docs/legendary/recipes.json.
-import { writeFile } from 'node:fs/promises';
+import { writeFile, mkdir } from 'node:fs/promises';
 import { API, sleep, get, all, names } from '../lib/gw2api.mjs';
 import { fromOfficial, fromWiki, addRecipe, closure } from '../lib/recipes.mjs';
 
@@ -20,7 +20,9 @@ async function wikiMysticForge() {
   return rows;
 }
 
-const legendaries = (await get(`${API}/legendaryarmory`)).data.map((x) => x.id);
+// /v2/legendaryarmory without ids returns a plain list of item ids.
+const legendaries = (await get(`${API}/legendaryarmory`)).data.map((x) => (typeof x === 'number' ? x : x.id));
+if (legendaries.length < 50) throw new Error(`Only ${legendaries.length} legendaries found`);
 const map = new Map();
 for (const r of await all('recipes')) addRecipe(map, r.output_item_id, fromOfficial(r));
 const officialCount = map.size;
@@ -46,5 +48,6 @@ const out = {
   recipes,
   items: Object.fromEntries([...info].map(([id, v]) => [id, { n: v.name, i: v.icon, r: v.rarity }])),
 };
+await mkdir(new URL('../docs/legendary/', import.meta.url), { recursive: true });
 await writeFile(new URL('../docs/legendary/recipes.json', import.meta.url), JSON.stringify(out));
 console.log(JSON.stringify({ ...out.sources, legendaries: legendaries.length, with_tree: legendaries.length - noRecipe.length, tree_items: Object.keys(recipes).length, leaves: leaves.length }));

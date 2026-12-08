@@ -3,21 +3,14 @@
 // Writes docs/legendary/recipes.json.
 import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import { API, sleep, get, all, names } from '../lib/gw2api.mjs';
-import { fromOfficial, fromWiki, fromVendor, addRecipe, closure } from '../lib/recipes.mjs';
+import { fromOfficial, fromWiki, addRecipe, closure } from '../lib/recipes.mjs';
 
 const WIKI = 'https://wiki.guildwars2.com/api.php?format=json&action=ask&query=';
-// The wiki sometimes refuses automated requests. Keep the last good answers and reuse them then.
-const CACHE = new URL('../docs/legendary/wiki-cache.json', import.meta.url);
-const cache = JSON.parse(await readFile(CACHE, 'utf8').catch(() => '{}'));
+// The wiki sometimes refuses automated requests (it blocked GitHub Actions on 8 Dec 2026).
+// Then reuse the Mystic Forge recipes from the last good recipes.json.
+const OUT = new URL('../docs/legendary/recipes.json', import.meta.url);
+const prev = JSON.parse(await readFile(OUT, 'utf8').catch(() => '{"recipes":{}}'));
 let wikiFresh = true;
-async function cached(key, fn) {
-  try { cache[key] = await fn(); } catch (e) {
-    if (!cache[key]) throw e;
-    wikiFresh = false;
-    console.log(`wiki failed (${e.message.slice(0, 60)}), using cache for ${key}`);
-  }
-  return cache[key];
-}
 
 async function wikiMysticForge() {
   const rows = [];
@@ -38,8 +31,12 @@ if (legendaries.length < 50) throw new Error(`Only ${legendaries.length} legenda
 const map = new Map();
 for (const r of await all('recipes')) addRecipe(map, r.output_item_id, fromOfficial(r));
 const officialCount = map.size;
-const wikiRows = await cached('mf', wikiMysticForge);
-let mf = 0, bad = 0;
+let mf = 0, bad = 0, wikiRows = [];
+try { wikiRows = await wikiMysticForge(); } catch (e) {
+  wikiFresh = false;
+  console.log(`wiki failed (${e.message.slice(0, 40)}), reusing last Mystic Forge recipes`);
+  for (const [out, list] of Object.entries(prev.recipes)) for (const r of list) if (r.src === 'mf') { addRecipe(map, Number(out), r); mf++; }
+}
 for (const row of wikiRows) {
   const x = fromWiki(row);
   if (!x) { bad++; continue; }
@@ -48,31 +45,6 @@ for (const row of wikiRows) {
 }
 const treeIds = ({ recipes, leaves }) => [...new Set([...legendaries, ...Object.keys(recipes).map(Number), ...leaves])].filter((x) => Number.isInteger(x) && x > 0);
 let tree = closure(legendaries, map);
-const info = await names(treeIds(tree));
-const currencies = (await get(`${API}/currencies?ids=all`)).data;
-
-// Vendor offers (karma, spirit shards, coin, ...) for leaves the wiki knows a vendor for.
-const idByName = new Map([...info].map(([id, v]) => [v.name, id]));
-for (const c of currencies) idByName.set(c.name, `c${c.id}`);
-const leafNames = tree.leaves.map((id) => info.get(id)?.name).filter(Boolean);
-let vendor = 0;
-const vendorRows = await cached('vendor', async () => {
-  const rows = [];
-  for (let i = 0; i < leafNames.length; i += 40) {
-    const q = `[[Sells item::${leafNames.slice(i, i + 40).join('||')}]]|?Sells item|?Has item cost|?Has item quantity|limit=500`;
-    const { data } = await get(WIKI + encodeURIComponent(q), 7);
-    rows.push(...Object.values(data.query?.results || {}));
-    await sleep(3000);
-  }
-  return rows;
-});
-{
-  for (const row of vendorRows) {
-    const x = fromVendor(row, (n) => idByName.get(n));
-    if (x && idByName.has(x[0])) { addRecipe(map, idByName.get(x[0]), x[1]); vendor++; }
-  }
-}
-tree = closure(legendaries, map);
 const { recipes, leaves } = tree;
 const extra = treeIds(tree).filter((id) => !info.has(id));
 for (const [id, v] of await names(extra)) info.set(id, v);
@@ -89,6 +61,5 @@ const out = {
 // Currency names (wallet ingredients are 'c<id>') so the page can label karma, shards, etc.
 for (const c of currencies) out.items[`c${c.id}`] = { n: c.name, i: c.icon };
 await mkdir(new URL('../docs/legendary/', import.meta.url), { recursive: true });
-await writeFile(new URL('../docs/legendary/recipes.json', import.meta.url), JSON.stringify(out));
-await writeFile(CACHE, JSON.stringify(cache));
+await writeFile(OUT, JSON.stringify(out));
 console.log(JSON.stringify({ ...out.sources, legendaries: legendaries.length, with_tree: legendaries.length - noRecipe.length, tree_items: Object.keys(recipes).length, leaves: leaves.length }));

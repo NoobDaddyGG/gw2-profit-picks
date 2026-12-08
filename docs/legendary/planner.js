@@ -82,7 +82,7 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices
     if (!r) { missing.set(id, (missing.get(id) || 0) + rest); return; }
     const crafts = Math.ceil(rest / (r.out || 1));
     for (const [ing, c] of r.ing) need(ing, c * crafts, next, false);
-    steps.push({ id, crafts, src: r.src, disc: r.disc, rating: r.rating });
+    steps.push({ id, crafts, src: r.src, disc: r.disc, rating: r.rating, out: r.out || 1, ing: r.ing, vendor: r.vendor });
   };
   need(rootId, 1, new Set(), true);
   return { used, missing, steps };

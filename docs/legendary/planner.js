@@ -73,23 +73,27 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices
     // Skip loops such as Mystic Forge material promotion (T6 needs T6): buy those instead.
     const next = new Set(path).add(id);
     const ok = path.size < 14 && (recipes[id] || []).filter((x) => !x.ing.some(([i]) => next.has(i)));
-    let r = ok && ok.length && pickRecipe(ok);
+    let r = ok && ok.length && pickRecipe(ok, pool, rest);
     if (r && cost && !root && prices.has(id)) {
       const crafts = Math.ceil(rest / (r.out || 1));
-      const craft = r.ing.reduce((s, [i, c]) => s + Math.max(0, c * crafts - (pool.get(i) || 0)) * (cost(i) || 0), 0);
+      const craft = r.ing.reduce((s, [i, c]) => { const k = Math.max(0, c * crafts - (pool.get(i) || 0)); return k ? s + k * cost(i) : s; }, 0);
       if (rest * prices.get(id) <= craft) r = null; // buying is cheaper
     }
     if (!r) { missing.set(id, (missing.get(id) || 0) + rest); return; }
     const crafts = Math.ceil(rest / (r.out || 1));
     for (const [ing, c] of r.ing) need(ing, c * crafts, next, false);
-    steps.push({ id, crafts, src: r.src, disc: r.disc, rating: r.rating, out: r.out || 1, ing: r.ing, vendor: r.vendor });
+    // Same item, same recipe again (e.g. ingots for two gifts): merge into the earlier step.
+    const same = steps.find((s) => s.id === id && s.ing === r.ing);
+    if (same) same.crafts += crafts;
+    else steps.push({ id, crafts, src: r.src, disc: r.disc, rating: r.rating, out: r.out || 1, ing: r.ing, vendor: r.vendor });
   };
   need(rootId, 1, new Set(), true);
   return { used, missing, steps };
 }
 
 // Cheapest gold cost of one unit: buy it, or craft it from the cheapest ingredients.
-// Account-bound items with no price and no recipe (gifts from rewards) cost 0 gold: they are time, not gold.
+// Items with no price and no recipe (reward-only) cost Infinity, so buying a finished item wins over
+// crafting it from reward-only parts. Wallet currencies cost 0 gold.
 export function unitCosts(recipes, prices) {
   const memo = new Map();
   const cost = (id, path = new Set()) => {
@@ -101,7 +105,7 @@ export function unitCosts(recipes, prices) {
       const c = r.ing.reduce((s, [i, n]) => s + n * cost(i, next), 0) / (r.out || 1);
       if (c < best) best = c;
     }
-    if (best === Infinity && !prices.has(id) && !(recipes[id] || []).length) best = 0;
+    if (typeof id === 'string' && best === Infinity) best = 0; // wallet currencies: time, not gold
     if (!path.size || best !== Infinity) memo.set(id, best);
     return best;
   };
@@ -110,9 +114,14 @@ export function unitCosts(recipes, prices) {
 
 // Prefer normal crafting over the Mystic Forge when both exist (fewer random outcomes).
 // Then the Mystic Forge, then vendors (cheapest-looking offer: fewest cost types).
-function defaultPick(list) {
-  return list.find((r) => r.src === 'craft') || list.find((r) => r.src === 'mf') ||
-    [...list].sort((a, b) => a.ing.length - b.ing.length)[0];
+// Among vendor offers: one the wallet can already pay, else the most common currency.
+const CURRENCY_RANK = { c2: 1, c1: 2, c23: 3, c45: 4, c32: 4, c7: 4 }; // karma, coin, spirit shard, volatile magic, unbound magic, fractal relic
+function defaultPick(list, pool = new Map(), rest = 1) {
+  const r = list.find((x) => x.src === 'craft') || list.find((x) => x.src === 'mf');
+  if (r) return r;
+  const afford = (x) => x.ing.every(([i, c]) => (pool.get(i) || 0) >= c * Math.ceil(rest / (x.out || 1)));
+  const rank = (x) => Math.max(...x.ing.map(([i]) => CURRENCY_RANK[i] || 9));
+  return [...list].sort((a, b) => afford(b) - afford(a) || rank(a) - rank(b) || a.ing.length - b.ing.length)[0];
 }
 
 // Where each used item sits, for the "You have" list.

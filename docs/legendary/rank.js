@@ -25,14 +25,16 @@ export function rankAll(data, holdings, owned, prices) {
   for (const id of data.legendaries) {
     if (!data.recipes[id]) continue;
     const p = plan(id, data.recipes, holdings, undefined, prices);
-    const blockers = [];
+    const blockers = [], currencies = [];
     let gold = 0, haveValue = 0, needValue = 0;
     for (const [i, n] of p.used) haveValue += n * (cost(i) || 0);
     for (const [i, n] of p.missing) {
       const g = GATES[name(i)];
       if (g) blockers.push({ id: i, need: n, why: g.why, days: DAY(g, n) });
+      else if (i === 'c1') { gold += n; needValue += n; }
       else if (prices.has(i)) { gold += n * prices.get(i); needValue += n * prices.get(i); }
-      else if (typeof i !== 'string') blockers.push({ id: i, need: n, why: 'Not on the Trading Post: check the wiki for its source', days: null });
+      else if (typeof i === 'string') currencies.push({ id: i, need: n });
+      else blockers.push({ id: i, need: n, why: 'Not on the Trading Post: check the wiki for its source', days: null });
     }
     for (const s of p.steps) {
       const g = GATES[name(s.id)];
@@ -41,10 +43,10 @@ export function rankAll(data, holdings, owned, prices) {
     const days = Math.max(0, ...blockers.map((b) => b.days || 0));
     blockers.sort((a, b) => (b.days ?? 1e9) - (a.days ?? 1e9));
     const covered = haveValue + needValue ? haveValue / (haveValue + needValue) : 0;
-    rows.push({ id, name: name(id), owned: owned.has(id), days, gold: Math.round(gold), covered, unknown: blockers.some((b) => b.days === null), blockers, plan: p });
+    rows.push({ id, name: name(id), owned: owned.has(id), days, gold: Math.round(gold), covered, unknown: blockers.filter((b) => b.days === null).length, blockers, currencies, plan: p });
   }
-  // Fewest days first; known sources before unknown ones; then least gold.
-  rows.sort((a, b) => a.owned - b.owned || a.unknown - b.unknown || a.days - b.days || a.gold - b.gold);
+  // Not owned first; fewest days; fewest unknown-source items; then least gold.
+  rows.sort((a, b) => a.owned - b.owned || a.days - b.days || a.unknown - b.unknown || a.gold - b.gold);
   return rows;
 }
 

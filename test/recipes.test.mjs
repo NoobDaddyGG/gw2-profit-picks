@@ -28,3 +28,12 @@ test('closure walks the tree, dedupes, and lists leaves', () => {
   assert.deepEqual(Object.keys(recipes).sort(), ['10', '100']);
   assert.deepEqual(leaves.sort(), [11, 12]);
 });
+
+test('wiki vendor row becomes a vendor recipe; unknown currency skips it', async () => {
+  const { fromVendor } = await import('../lib/recipes.mjs');
+  const row = { fulltext: 'Miyani#vendor6', printouts: { 'Sells item': [{ fulltext: 'Eldritch Scroll' }], 'Has item quantity': [1],
+    'Has item cost': [{ 'Has item value': { item: ['50'] }, 'Has item currency': { item: ['Spirit Shard'] } }] } };
+  const ids = new Map([['Spirit Shard', 'c23']]);
+  assert.deepEqual(fromVendor(row, (n) => ids.get(n)), ['Eldritch Scroll', { src: 'vendor', out: 1, ing: [['c23', 50]], vendor: 'Miyani' }]);
+  assert.equal(fromVendor(row, () => undefined), null);
+});

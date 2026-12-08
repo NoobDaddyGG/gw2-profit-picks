@@ -21,12 +21,10 @@ test('buys when cheaper, crafts when the account already holds the ingredients',
   assert.equal(p.used.get(3), 10);
 });
 
-test('ranking: daily gate sets days, unknown sources go last, owned go to the end', () => {
+test('ranking: daily gate sets days, fewer days first, owned go to the end', () => {
   const rows = rankAll({ legendaries: [7, 1], recipes, items }, new Map(), new Set(), prices);
-  assert.equal(rows[0].id, 1);
-  assert.equal(rows[0].days, 2);
-  assert.equal(rows[0].gold, 52);
-  assert.equal(rows[1].unknown, true);
+  assert.deepEqual(rows.map((r) => [r.id, r.days, r.unknown]), [[7, 0, 1], [1, 2, 0]]);
+  assert.equal(rows[1].gold, 52);
   const own = rankAll({ legendaries: [7, 1], recipes, items }, new Map(), new Set([1]), prices);
   assert.equal(own[1].id, 1);
 });

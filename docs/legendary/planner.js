@@ -57,7 +57,7 @@ export function collectHoldings({ materials = [], bank = [], shared = [], wallet
 // cheaper to buy than to craft (after counting what the account already holds) is bought.
 export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices = null) {
   const cost = prices ? unitCosts(recipes, prices) : null;
-  const pool = new Map([...holdings].map(([id, e]) => [id, e.total]));
+  const pool = new Map([...holdings].filter(([id]) => id !== 'c1').map(([id, e]) => [id, e.total])); // coin is spent, not "held"
   const used = new Map();     // id -> count taken from the account
   const missing = new Map();  // id -> count still needed (leaves only)
   const steps = [];           // crafting steps, children before parents
@@ -96,7 +96,7 @@ export function unitCosts(recipes, prices) {
     if (memo.has(id)) return memo.get(id);
     if (path.has(id)) return Infinity;
     const next = new Set(path).add(id);
-    let best = prices.has(id) ? prices.get(id) : Infinity;
+    let best = id === 'c1' ? 1 : prices.has(id) ? prices.get(id) : Infinity;
     for (const r of recipes[id] || []) {
       const c = r.ing.reduce((s, [i, n]) => s + n * cost(i, next), 0) / (r.out || 1);
       if (c < best) best = c;
@@ -109,8 +109,10 @@ export function unitCosts(recipes, prices) {
 }
 
 // Prefer normal crafting over the Mystic Forge when both exist (fewer random outcomes).
+// Then the Mystic Forge, then vendors (cheapest-looking offer: fewest cost types).
 function defaultPick(list) {
-  return list.find((r) => r.src === 'craft') || list[0];
+  return list.find((r) => r.src === 'craft') || list.find((r) => r.src === 'mf') ||
+    [...list].sort((a, b) => a.ing.length - b.ing.length)[0];
 }
 
 // Where each used item sits, for the "You have" list.

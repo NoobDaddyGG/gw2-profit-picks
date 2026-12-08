@@ -19,6 +19,7 @@
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:20px; overflow-x:auto; }
   table { width:100%; border-collapse: collapse; min-width: 560px; }
   th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); white-space: nowrap; }
+  th button.sort { all: unset; cursor: pointer; } th button.sort:hover, th button.sort:focus-visible { color: var(--gold); text-decoration: underline; }
   th { color: var(--muted); font-weight:500; font-size: 13px; }
   td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; }
   td.profit { color: var(--good); font-weight:600; }
@@ -42,7 +43,7 @@
     <button role="tab" aria-selected="true" data-tab="crafts">🔨 Crafts</button>
     <button role="tab" aria-selected="false" data-tab="flips">💱 Flips</button>
   </div>
-  <div class="card"><table id="table"></table></div>
+  <div class="card"><p class="sub" style="margin:0 0 8px;font-size:13px">Click a column heading to sort. Click again to reverse.</p><table id="table"></table></div>
 
   <div class="card" id="discord">
     <h2 style="margin-top:0;font-size:18px">Get the top 5 in your guild's Discord every day</h2>
@@ -78,22 +79,42 @@ const item = (x) => `<td><div class="item">${x.icon ? `<img src="${esc(x.icon)}"
 
 const views = {
   crafts: { head: ['Item', 'Discipline', 'Cost per craft', 'Sells for', 'Profit', 'ROI', 'Sold/day'],
+    key: [(x) => x.name, (x) => `${x.disciplines.join(', ')} ${String(x.rating).padStart(3, '0')}`, (x) => x.cost, (x) => x.revenue, (x) => x.profit, (x) => x.roi, (x) => x.sold ?? 0],
     row: (x) => `${item(x)}<td>${esc(x.disciplines.join(', '))} ${x.rating}${x.needs_sheet ? ' <span class="tag">(recipe sheet)</span>' : ''}</td>
       <td class="num">${coins(x.cost)}</td><td class="num">${coins(x.revenue)}</td><td class="num profit">${coins(x.profit)}</td>
       <td class="num">${pct(x.roi)}</td><td class="num">${(x.sold ?? 0).toLocaleString()}</td>` },
   flips: { head: ['Item', 'Buy at', 'Sell at', 'Profit', 'ROI', 'Sold/day', 'Bought/day'],
+    key: [(x) => x.name, (x) => x.buy, (x) => x.sell, (x) => x.profit, (x) => x.roi, (x) => x.sold ?? 0, (x) => x.bought ?? 0],
     row: (x) => `${item(x)}<td class="num">${coins(x.buy)}</td><td class="num">${coins(x.sell)}</td><td class="num profit">${coins(x.profit)}</td>
       <td class="num">${pct(x.roi)}</td><td class="num">${(x.sold ?? 0).toLocaleString()}</td><td class="num">${(x.bought ?? 0).toLocaleString()}</td>` },
 };
 
-let data;
+let data, current = 'crafts';
+// Click a column header to sort by it; click again to flip the order. Default: the page's own ranking.
+const sortBy = { crafts: null, flips: null };
 function show(tab) {
+  current = tab;
   document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
-  const v = views[tab];
+  const v = views[tab], st = sortBy[tab];
+  let list = [...data[tab]];
+  if (st) {
+    const k = v.key[st.col];
+    list.sort((a, b) => { const x = k(a), y = k(b); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * st.dir; });
+  }
+  const arrow = (i) => (st && st.col === i ? (st.dir > 0 ? ' ▲' : ' ▼') : '');
   document.getElementById('table').innerHTML =
-    `<tr>${v.head.map((h, i) => `<th class="${i > 1 || (tab === 'flips' && i) ? 'num' : ''}">${h}</th>`).join('')}</tr>` +
-    (data[tab].length ? data[tab].map((x) => `<tr>${v.row(x)}</tr>`).join('') : '<tr><td colspan="7">Nothing profitable right now.</td></tr>');
+    `<tr>${v.head.map((h, i) => `<th class="${i > 1 || (tab === 'flips' && i) ? 'num' : ''}" aria-sort="${st && st.col === i ? (st.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="sort" data-col="${i}" title="Sort by ${h}">${h}${arrow(i)}</button></th>`).join('')}</tr>` +
+    (list.length ? list.map((x) => `<tr>${v.row(x)}</tr>`).join('') : '<tr><td colspan="7">Nothing profitable right now.</td></tr>');
 }
+document.getElementById('table').addEventListener('click', (e) => {
+  const b = e.target.closest('button.sort');
+  if (!b) return;
+  const col = Number(b.dataset.col), st = sortBy[current];
+  // Text columns start A to Z; number columns start highest first.
+  const first = col === 0 || (current === 'crafts' && col === 1) ? 1 : -1;
+  sortBy[current] = st && st.col === col ? { col, dir: -st.dir } : { col, dir: first };
+  show(current);
+});
 document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => show(b.dataset.tab));
 
 fetch('data.json', { cache: 'no-store' }).then((r) => r.json()).then((d) => {

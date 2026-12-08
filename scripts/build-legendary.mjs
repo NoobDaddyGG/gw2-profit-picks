@@ -50,6 +50,10 @@ const info = await names(treeIds(tree));
 const currencies = (await get(`${API}/currencies?ids=all`)).data;
 const idByName = new Map([...info].map(([id, v]) => [v.name, id]));
 for (const c of currencies) idByName.set(c.name, `c${c.id}`);
+// Vendor cost names outside the trees (ids looked up once on the wiki) and wiki/API spelling differences.
+const extraNames = JSON.parse(await readFile(new URL('../docs/legendary/names.json', import.meta.url), 'utf8'));
+for (const [n, id] of Object.entries(extraNames.ids)) if (!idByName.has(n)) idByName.set(n, id);
+for (const [a, n] of Object.entries(extraNames.aliases)) if (idByName.has(n)) idByName.set(a, idByName.get(n));
 
 // Vendor offers (karma, spirit shards, coin, ...): wiki snapshot in docs/legendary/vendors.json,
 // collected in a browser because the wiki refuses Actions. Format: [item, [[qty, [[n, currency]], vendor]]].

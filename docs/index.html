@@ -117,12 +117,38 @@ document.getElementById('table').addEventListener('click', (e) => {
 });
 document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => show(b.dataset.tab));
 
-fetch('data.json', { cache: 'no-store' }).then((r) => r.json()).then((d) => {
-  data = d;
-  const mins = Math.round((Date.now() - new Date(d.updated)) / 60000);
-  document.getElementById('updated').textContent = `Updated ${mins < 1 ? 'just now' : mins + ' min ago'}.`;
-  show('crafts');
-}).catch(() => { document.getElementById('table').innerHTML = '<tr><td>Could not load prices. Try again in a minute.</td></tr>'; });
+// The hourly build chooses the items; every minute the page re-checks their live Trading Post prices.
+// Picks that are no longer profitable at live prices are hidden until the next check.
+let base, checked, dropped = 0;
+const live = import('./live.js');
+function status() {
+  const mins = Math.round((Date.now() - new Date(base.updated)) / 60000);
+  document.getElementById('updated').textContent =
+    `List updated ${mins < 1 ? 'just now' : mins + ' min ago'}. ` +
+    (checked ? `Prices live, checked ${checked.toLocaleTimeString()}; refreshes every minute.` : 'Checking live prices…') +
+    (dropped ? ` ${dropped} pick${dropped > 1 ? 's' : ''} hidden: not profitable at live prices.` : '');
+}
+async function refresh(first) {
+  try {
+    const d = await fetch('data.json', { cache: 'no-store' }).then((r) => r.json());
+    if (!base || d.updated !== base.updated) base = d;
+    if (first) { data = base; show(current); status(); }
+    const L = await live;
+    const prices = await L.fetchLive(L.idsFor(base));
+    const crafts = L.repriceCrafts(base.crafts, prices), flips = L.repriceFlips(base.flips, prices);
+    const ok = (x) => x.profit > 0;
+    dropped = crafts.filter((x) => !ok(x)).length + flips.filter((x) => !ok(x)).length;
+    data = { ...base, crafts: crafts.filter(ok).sort((a, b) => b.profit - a.profit), flips: flips.filter(ok) };
+    checked = new Date();
+    show(current);
+  } catch {
+    if (!base) { document.getElementById('table').innerHTML = '<tr><td>Could not load prices. Try again in a minute.</td></tr>'; return; }
+  }
+  status();
+}
+refresh(true);
+setInterval(() => { if (!document.hidden) refresh(false); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && checked && Date.now() - checked > 60000) refresh(false); });
 
 document.getElementById('sub').onsubmit = async (e) => {
   e.preventDefault();

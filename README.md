@@ -7,6 +7,7 @@ A free web page showing the most profitable Guild Wars 2 crafts and Trading Post
 |---|---|---|
 | `scripts/build-data.mjs` | GitHub Actions, every hour | Pulls every TP price and recipe from the public GW2 API, works out the picks, writes `docs/data.json` |
 | `docs/index.html` | GitHub Pages | The page people see. Reads `data.json` |
+| `docs/live.js` | The visitor's browser, every minute | Re-checks live Trading Post prices for the listed picks and hides any that stopped being profitable |
 | `worker/worker.js` | Cloudflare Workers (free) | Saves the Discord webhooks guilds sign up with |
 | `scripts/post-daily.mjs` | GitHub Actions, at 00:xx UTC | Posts the top 5 crafts and flips to every saved webhook |
 | `lib/profit.mjs` | (shared) | Profit maths. Tested in `test/profit.test.mjs` |

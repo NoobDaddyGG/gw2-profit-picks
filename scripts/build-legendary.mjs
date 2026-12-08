@@ -4,6 +4,7 @@
 import { writeFile, readFile, mkdir } from 'node:fs/promises';
 import { API, sleep, get, all, names } from '../lib/gw2api.mjs';
 import { fromOfficial, fromWiki, addRecipe, closure } from '../lib/recipes.mjs';
+import { linkAchievements } from '../lib/achievements.mjs';
 
 const WIKI = 'https://wiki.guildwars2.com/api.php?format=json&action=ask&query=';
 // The wiki sometimes refuses automated requests (it blocked GitHub Actions on 8 Dec 2026).
@@ -66,6 +67,11 @@ const { recipes, leaves } = tree;
 const extra = treeIds(tree).filter((id) => !info.has(id));
 for (const [id, v] of await names(extra)) info.set(id, v);
 
+// Collections and achievements that reward tree items (e.g. Glimpse for Vision), with prerequisites.
+const { ach, achFor } = linkAchievements(await all('achievements'), treeIds(tree));
+const bitItems = [...new Set(Object.values(ach).flatMap((a) => a.bits.filter((b) => b[0] === 'i').map((b) => b[1])))].filter((id) => !info.has(id));
+for (const [id, v] of await names(bitItems)) info.set(id, v);
+
 const noRecipe = legendaries.filter((id) => !recipes[id]);
 const out = {
   updated: new Date().toISOString(),
@@ -73,10 +79,12 @@ const out = {
   legendaries,
   no_recipe: noRecipe, // legendaries with no known recipe (e.g. reward-only): reported, not hidden
   recipes,
+  ach,
+  achFor,
   items: Object.fromEntries([...info].map(([id, v]) => [id, { n: v.name, i: v.icon, r: v.rarity }])),
 };
 // Currency names (wallet ingredients are 'c<id>') so the page can label karma, shards, etc.
 for (const c of currencies) out.items[`c${c.id}`] = { n: c.name, i: c.icon };
 await mkdir(new URL('../docs/legendary/', import.meta.url), { recursive: true });
 await writeFile(OUT, JSON.stringify(out));
-console.log(JSON.stringify({ ...out.sources, legendaries: legendaries.length, with_tree: legendaries.length - noRecipe.length, tree_items: Object.keys(recipes).length, leaves: leaves.length }));
+console.log(JSON.stringify({ ...out.sources, legendaries: legendaries.length, with_tree: legendaries.length - noRecipe.length, tree_items: Object.keys(recipes).length, achievements: Object.keys(ach).length, items_from_achievements: Object.keys(achFor).length, leaves: leaves.length }));

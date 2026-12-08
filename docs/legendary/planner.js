@@ -64,16 +64,19 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick) {
     if (t) { pool.set(id, have - t); used.set(id, (used.get(id) || 0) + t); }
     return n - t;
   };
-  const need = (id, n, depth, root) => {
+  const need = (id, n, path, root) => {
     let rest = root ? n : take(id, n);    // the legendary itself is the goal, never "used"
     if (!rest) return;
-    const r = depth < 14 && recipes[id] && pickRecipe(recipes[id]);
+    // Skip loops such as Mystic Forge material promotion (T6 needs T6): buy those instead.
+    const next = new Set(path).add(id);
+    const ok = path.size < 14 && (recipes[id] || []).filter((x) => !x.ing.some(([i]) => next.has(i)));
+    const r = ok && ok.length && pickRecipe(ok);
     if (!r) { missing.set(id, (missing.get(id) || 0) + rest); return; }
     const crafts = Math.ceil(rest / (r.out || 1));
-    for (const [ing, c] of r.ing) need(ing, c * crafts, depth + 1, false);
+    for (const [ing, c] of r.ing) need(ing, c * crafts, next, false);
     steps.push({ id, crafts, src: r.src, disc: r.disc, rating: r.rating });
   };
-  need(rootId, 1, 0, true);
+  need(rootId, 1, new Set(), true);
   return { used, missing, steps };
 }
 

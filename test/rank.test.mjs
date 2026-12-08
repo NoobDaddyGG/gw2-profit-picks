@@ -41,3 +41,21 @@ test('reward-only part makes crafting lose to buying the finished item', () => {
   const p = plan(1, r, new Map(), undefined, new Map([[2, 500], [3, 1]]));
   assert.deepEqual([...p.missing], [[2, 1]]);
 });
+
+test('Vision case: all materials owned but the precursor collection unfinished is not 100%', () => {
+  const data = {
+    legendaries: [100],
+    recipes: { 100: [{ src: 'mf', out: 1, ing: [[101, 1], [102, 1]] }] }, // legendary <- Glimpse + Tribute
+    items: { 100: { n: 'Vision' }, 101: { n: 'Glimpse' }, 102: { n: 'Mystic Tribute' } },
+    ach: { 1: { n: 'Vision I', max: 4, pre: [], bits: [] }, 2: { n: 'Vision II', max: 10, pre: [1], bits: [] } },
+    achFor: { 101: [2] },
+  };
+  const holdings = new Map([[102, { total: 1, where: new Map() }]]);
+  const progress = new Map([[1, { id: 1, done: true, current: 4, max: 4 }], [2, { id: 2, current: 3, max: 10 }]]);
+  const [r] = rankAll(data, holdings, new Set(), new Map([[102, 1000]]), progress);
+  assert.equal(r.unknown, 0);
+  assert.deepEqual(r.collections[0].chain.map((c) => [c.id, c.current, c.max]), [[1, 4, 4], [2, 3, 10]]);
+  assert.equal(r.colDone, 7);
+  assert.ok(r.covered < 1 && r.covered > 0.5);
+  assert.equal(r.plan.tree.kids[0].how, 'missing');
+});

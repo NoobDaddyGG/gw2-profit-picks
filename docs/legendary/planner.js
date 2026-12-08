@@ -12,13 +12,17 @@ export async function readAccount(key, fetchFn = fetch) {
     return r.json();
   };
   const optional = (p) => get(p).catch(() => null); // e.g. no tradingpost scope
-  const [token, materials, bank, shared, wallet, characters, armory, delivery] = await Promise.all([
+  const [token, materials, bank, shared, wallet, characters, armory, delivery, achievements] = await Promise.all([
     get('tokeninfo'), get('account/materials'), get('account/bank'), get('account/inventory'),
     get('account/wallet'), get('characters?ids=all'), optional('account/legendaryarmory'), optional('commerce/delivery'),
+    optional('account/achievements'),
   ]);
   const missing = ['account', 'inventories', 'characters', 'wallet'].filter((p) => !token.permissions.includes(p));
   if (missing.length) throw new Error(`API key needs these permissions: ${missing.join(', ')}`);
-  return collectHoldings({ materials, bank, shared, wallet, characters, armory, delivery });
+  const out = collectHoldings({ materials, bank, shared, wallet, characters, armory, delivery });
+  // Collection progress needs the "progression" permission; without it progress is unknown (null).
+  out.progress = achievements ? new Map(achievements.map((a) => [a.id, a])) : null;
+  return out;
 }
 
 // Turn raw API responses into: Map(id -> { total, where: Map(location -> count) }).
@@ -67,9 +71,11 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices
     if (t) { pool.set(id, have - t); used.set(id, (used.get(id) || 0) + t); }
     return n - t;
   };
+  // Each call returns a tree node: { id, need, have, how, crafts?, kids } for the detail page.
   const need = (id, n, path, root) => {
     let rest = root ? n : take(id, n);    // the legendary itself is the goal, never "used"
-    if (!rest) return;
+    const node = { id, need: n, have: n - rest, how: 'have', kids: [] };
+    if (!rest) return node;
     // Skip loops such as Mystic Forge material promotion (T6 needs T6): buy those instead.
     const next = new Set(path).add(id);
     const ok = path.size < 14 && (recipes[id] || []).filter((x) => !x.ing.some(([i]) => next.has(i)));
@@ -79,16 +85,18 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices
       const craft = r.ing.reduce((s, [i, c]) => { const k = Math.max(0, c * crafts - (pool.get(i) || 0)); return k ? s + k * cost(i) : s; }, 0);
       if (rest * prices.get(id) <= craft) r = null; // buying is cheaper
     }
-    if (!r) { missing.set(id, (missing.get(id) || 0) + rest); return; }
+    if (!r) { missing.set(id, (missing.get(id) || 0) + rest); node.how = 'missing'; return node; }
     const crafts = Math.ceil(rest / (r.out || 1));
-    for (const [ing, c] of r.ing) need(ing, c * crafts, next, false);
+    node.how = r.src; node.crafts = crafts; node.vendor = r.vendor;
+    for (const [ing, c] of r.ing) node.kids.push(need(ing, c * crafts, next, false));
     // Same item, same recipe again (e.g. ingots for two gifts): merge into the earlier step.
     const same = steps.find((s) => s.id === id && s.ing === r.ing);
     if (same) same.crafts += crafts;
     else steps.push({ id, crafts, src: r.src, disc: r.disc, rating: r.rating, out: r.out || 1, ing: r.ing, vendor: r.vendor });
+    return node;
   };
-  need(rootId, 1, new Set(), true);
-  return { used, missing, steps };
+  const tree = need(rootId, 1, new Set(), true);
+  return { used, missing, steps, tree };
 }
 
 // Cheapest gold cost of one unit: buy it, or craft it from the cheapest ingredients.

@@ -56,7 +56,7 @@ for (const c of currencies) idByName.set(c.name, `c${c.id}`);
 let vendor = 0;
 for (const [item, offers] of JSON.parse(await readFile(new URL('../docs/legendary/vendors.json', import.meta.url), 'utf8'))) {
   for (const [out, cost, who] of offers) {
-    const ing = cost.map(([n, c]) => [idByName.get(c), n]);
+    const ing = cost.map(([n, c]) => (c === 'Gold' ? ['c1', n * 10000] : [idByName.get(c), n]));
     if (!idByName.has(item) || ing.some(([i]) => i == null)) continue;
     addRecipe(map, idByName.get(item), { src: 'vendor', out, ing, vendor: who });
     vendor++;

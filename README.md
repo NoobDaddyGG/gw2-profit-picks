@@ -11,7 +11,7 @@ A free web page showing the most profitable Guild Wars 2 crafts and Trading Post
 | `scripts/post-daily.mjs` | GitHub Actions, at 00:xx UTC | Posts the top 5 crafts and flips to every saved webhook |
 | `lib/profit.mjs` | (shared) | Profit maths. Tested in `test/profit.test.mjs` |
 
-Profit maths: crafts buy ingredients instantly from sell listings and list the result 1c under the lowest listing. Flips place a buy order 1c over the top order and relist 1c under. Both take off the 15% TP fee (5% listing + 10% exchange). Items with fewer than 250 buy orders (crafts) or 500 orders and listings (flips) are skipped as too slow to sell. Crafts and flips with ROI over 300% are skipped as likely manipulated.
+Profit maths (all picks must also trade daily: crafts sell 20+ a day, flips 50+ bought and sold a day, from DataWars2 volume data; with no volume data, no picks are shown): crafts buy ingredients instantly from sell listings and list the result 1c under the lowest listing. Flips place a buy order 1c over the top order and relist 1c under. Both take off the 15% TP fee (5% listing + 10% exchange). Items with fewer than 250 buy orders (crafts) or 500 orders and listings (flips) are skipped as too slow to sell. Crafts and flips with ROI over 300% are skipped as likely manipulated.
 
 ## Launch steps
 

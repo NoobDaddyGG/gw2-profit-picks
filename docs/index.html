@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GW2 Profit Picks (unofficial fan site)</title>
-<meta name="description" content="What to craft or flip for profit in Guild Wars 2 right now. Updated hourly, free daily Discord post for your guild.">
+<meta name="description" content="What to craft or flip for profit in Guild Wars 2 right now. New list every 15 minutes, live prices every minute, free daily Discord post for your guild.">
 <style>
   :root { --bg:#f7f5f0; --card:#fff; --ink:#1d1b16; --muted:#6b665a; --gold:#a8861a; --line:#e4dfd3; --good:#2f7d32; }
   @media (prefers-color-scheme: dark) { :root { --bg:#15140f; --card:#1f1d17; --ink:#eeeadf; --muted:#a39d8c; --gold:#d9b64a; --line:#353127; --good:#6cc070; } }
@@ -117,7 +117,7 @@ document.getElementById('table').addEventListener('click', (e) => {
 });
 document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => show(b.dataset.tab));
 
-// The hourly build chooses the items; every minute the page re-checks their live Trading Post prices.
+// The build (every 15 minutes) chooses the items; every minute the page re-checks their live Trading Post prices.
 // Picks that are no longer profitable at live prices are hidden until the next check.
 let base, checked, dropped = 0;
 const live = import('./live.js');

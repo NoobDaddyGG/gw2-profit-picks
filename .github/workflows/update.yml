@@ -1,7 +1,7 @@
 name: Update picks
 on:
   schedule:
-    - cron: '7 * * * *'      # hourly refresh
+    - cron: '7,22,37,52 * * * *'   # new list every 15 minutes
   workflow_dispatch:
 permissions:
   contents: write

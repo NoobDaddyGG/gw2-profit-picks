@@ -45,6 +45,23 @@ for (const row of wikiRows) {
 }
 const treeIds = ({ recipes, leaves }) => [...new Set([...legendaries, ...Object.keys(recipes).map(Number), ...leaves])].filter((x) => Number.isInteger(x) && x > 0);
 let tree = closure(legendaries, map);
+const info = await names(treeIds(tree));
+const currencies = (await get(`${API}/currencies?ids=all`)).data;
+const idByName = new Map([...info].map(([id, v]) => [v.name, id]));
+for (const c of currencies) idByName.set(c.name, `c${c.id}`);
+
+// Vendor offers (karma, spirit shards, coin, ...): wiki snapshot in docs/legendary/vendors.json,
+// collected in a browser because the wiki refuses Actions. Format: [item, [[qty, [[n, currency]], vendor]]].
+let vendor = 0;
+for (const [item, offers] of JSON.parse(await readFile(new URL('../docs/legendary/vendors.json', import.meta.url), 'utf8'))) {
+  for (const [out, cost, who] of offers) {
+    const ing = cost.map(([n, c]) => [idByName.get(c), n]);
+    if (!idByName.has(item) || ing.some(([i]) => i == null)) continue;
+    addRecipe(map, idByName.get(item), { src: 'vendor', out, ing, vendor: who });
+    vendor++;
+  }
+}
+tree = closure(legendaries, map);
 const { recipes, leaves } = tree;
 const extra = treeIds(tree).filter((id) => !info.has(id));
 for (const [id, v] of await names(extra)) info.set(id, v);

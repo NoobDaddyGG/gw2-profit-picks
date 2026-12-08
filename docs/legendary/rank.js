@@ -1,5 +1,5 @@
 // Ranks every legendary for one account: days to finish first (time gates), then gold.
-import { plan, unitCosts } from './planner.js?v=9';
+import { plan, unitCosts } from './planner.js?v=10';
 
 // Time gates, matched by item name. Rates are per account and are estimates for a regular player.
 // daily: crafting limit per day. perDay: typical earn rate per day. Leaves with no price and
@@ -28,9 +28,13 @@ export function achChain(data, achId) {
 }
 
 // The route with the most progress (ties: fewest steps).
-export function bestChain(data, itemId, progress) {
+// Only achievements that give at least the amount needed count as a route (one Blood Ruby from an
+// achievement is not a route to 250 of them).
+export function bestChain(data, itemId, progress, need = 1) {
   let best = null;
   for (const a of data.achFor?.[itemId] || []) {
+    const got = (data.ach[a]?.reward || []).find(([i]) => Number(i) === Number(itemId))?.[1] || 0;
+    if (got < need) continue;
     const chain = achChain(data, a).map((id) => ({ id, ...achProgress(data, id, progress) }));
     const done = chain.reduce((s, c) => s + c.current, 0), total = chain.reduce((s, c) => s + c.max, 0);
     if (!best || done / total > best.done / best.total || (done / total === best.done / best.total && total < best.total)) best = { chain, done, total };
@@ -58,11 +62,11 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
     for (const [i, n] of p.missing) {
       const g = GATES[name(i)];
       if (g) blockers.push({ id: i, need: n, why: g.why, days: DAY(g, n) });
-      else if (data.achFor?.[i] && !prices.has(i)) collections.push({ id: i, need: n, ...bestChain(data, i, progress) });
+      else if (!prices.has(i) && bestChain(data, i, progress, n)) collections.push({ id: i, need: n, ...bestChain(data, i, progress, n) });
       else if (i === 'c1') { gold += n; needValue += n; }
       else if (prices.has(i)) { gold += n * prices.get(i); needValue += n * prices.get(i); }
       else if (typeof i === 'string') currencies.push({ id: i, need: n });
-      else blockers.push({ id: i, need: n, why: 'Not on the Trading Post: check the wiki for its source', days: null });
+      else blockers.push({ id: i, need: n, why: 'Earned in game (not on the Trading Post): see the wiki for where to get it', days: null });
     }
     for (const s of p.steps) {
       const g = GATES[name(s.id)];

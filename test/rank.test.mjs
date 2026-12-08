@@ -47,7 +47,7 @@ test('Vision case: all materials owned but the precursor collection unfinished i
     legendaries: [100],
     recipes: { 100: [{ src: 'mf', out: 1, ing: [[101, 1], [102, 1]] }] }, // legendary <- Glimpse + Tribute
     items: { 100: { n: 'Vision' }, 101: { n: 'Glimpse' }, 102: { n: 'Mystic Tribute' } },
-    ach: { 1: { n: 'Vision I', max: 4, pre: [], bits: [] }, 2: { n: 'Vision II', max: 10, pre: [1], bits: [] } },
+    ach: { 1: { n: 'Vision I', max: 4, pre: [], bits: [] }, 2: { n: 'Vision II', max: 10, pre: [1], bits: [], reward: [[101, 1]] } },
     achFor: { 101: [2] },
   };
   const holdings = new Map([[102, { total: 1, where: new Map() }]]);

@@ -106,8 +106,8 @@
   </footer>
 </main>
 <script type="module">
-import { readAccount, locations } from './planner.js?v=9';
-import { rankAll, fetchPrices } from './rank.js?v=9';
+import { readAccount, locations } from './planner.js?v=10';
+import { rankAll, fetchPrices } from './rank.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -190,7 +190,7 @@ function nodeHtml(n, r, depth = 0) {
     chip = r.collections.some((c) => c.id === id) ? ['Collection', 'col']
       : r.blockers.some((b) => b.id === id && b.days) ? ['Time gated', 'warn']
       : prices.has(id) ? ['Buy on TP', 'buy']
-      : typeof id === 'string' ? ['Currency', ''] : ['Check wiki', 'warn'];
+      : typeof id === 'string' ? ['Currency', ''] : ['Earn in game', 'warn'];
   } else chip = HOW[n.how];
   const haveTxt = `${Math.min(n.have, n.need).toLocaleString()} / ${n.need.toLocaleString()}`;
   const head = `<summary>${item(n.id)} <span class="chip ${n.have >= n.need ? 'ok' : ''}">${haveTxt}</span> <span class="chip ${chip[1]}">${chip[0]}${n.how === 'vendor' && n.vendor ? `: ${esc(n.vendor)}` : ''}</span></summary>`;
@@ -220,7 +220,7 @@ function guide(r) {
     if (c.done || seen.has(c.id)) continue; seen.add(c.id);
     s.push(`Finish the achievement <b>${esc(data.ach[c.id].n)}</b> (${c.current}/${c.max}): ${esc(data.ach[c.id].req)}`);
   }
-  for (const b of r.blockers) s.push(b.days ? `${item(b.id, b.need)}: ${esc(b.why)}, about ${b.days} days. Start this early.` : `Get ${item(b.id, b.need)}: not on the Trading Post and no known recipe. Check the wiki.`);
+  for (const b of r.blockers) s.push(b.days ? `${item(b.id, b.need)}: ${esc(b.why)}, about ${b.days} days. Start this early.` : `Get ${item(b.id, b.need)}: earned in game (not on the Trading Post). The link opens the wiki page on where to get it.`);
   for (const c of r.currencies) s.push(`Collect ${item(c.id, c.need)} (wallet currency).`);
   const buy = [...r.plan.missing].filter(([id]) => prices.has(id));
   if (buy.length) s.push(`Buy on the Trading Post: ${buy.map(([id, n]) => `${n.toLocaleString()} ${esc(name(id))}`).join(', ')} (${coins(buy.reduce((t, [id, n]) => t + n * prices.get(id), 0))}).`);

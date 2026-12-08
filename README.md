@@ -34,3 +34,10 @@ Until stage 2, the signup box on the page is hidden behind the placeholder URL, 
 `scripts/build-legendary.mjs` (daily, `.github/workflows/legendary.yml`) builds `docs/legendary/recipes.json`: the full recipe tree of every legendary, from the official API (crafting) plus Mystic Forge recipes from the [Guild Wars 2 Wiki](https://wiki.guildwars2.com) (credit to its editors). The planner page reads the player's API key **in their browser only**; it is never sent anywhere else.
 
 Code: MIT licence. Guild Wars 2 © ArenaNet; not affiliated.
+
+## Licences and notices
+- Code: MIT (see LICENSE).
+- `docs/legendary/recipes.json` and `docs/legendary/vendors.json` contain data derived from the [Guild Wars 2 Wiki](https://wiki.guildwars2.com) (Mystic Forge recipes, vendor costs). That part is available under the [GNU FDL 1.3](https://www.gnu.org/licenses/fdl-1.3.html), credited to the wiki's contributors.
+- Daily trade volumes: [DataWars2](https://datawars2.ie).
+- Unofficial fan project, free and non-commercial, built with AI assistance (Claude).
+- © ArenaNet LLC. All rights reserved. NCSOFT, ArenaNet, Guild Wars, Guild Wars 2, GW2, Heart of Thorns, Path of Fire, End of Dragons, Secrets of the Obscure, Janthir Wilds, Visions of Eternity, and all associated logos, designs, and composite marks are trademarks or registered trademarks of NCSOFT Corporation. All other trademarks are the property of their respective owners.

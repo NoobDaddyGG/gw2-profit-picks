@@ -56,3 +56,13 @@ test('readAccount rejects keys without needed permissions', async () => {
   const fake = async (url) => ({ ok: true, json: async () => (url.includes('tokeninfo') ? { permissions: ['account'] } : []) });
   await assert.rejects(readAccount('k', fake), /inventories, characters, wallet/);
 });
+
+test('plan stops at loops (promotion recipe needs its own output)', () => {
+  const recipes = {
+    1: [{ src: 'craft', out: 1, ing: [[2, 10]] }],
+    2: [{ src: 'mf', out: 5, ing: [[2, 1], [3, 50]] }],
+  };
+  const p = plan(1, recipes, new Map());
+  assert.deepEqual([...p.missing], [[2, 10]]);
+  assert.deepEqual(p.steps.map((s) => s.id), [1]);
+});

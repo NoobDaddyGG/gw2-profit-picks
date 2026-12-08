@@ -70,19 +70,21 @@ for (const [id, v] of await names(extra)) info.set(id, v);
 // Collections and achievements that reward tree items (e.g. Glimpse for Vision), with prerequisites.
 // Paging /v2/achievements returns 500s, so fetch the id list and then batches of 200 ids.
 const achIds = (await get(`${API}/achievements`)).data;
-// Some ids make the whole batch fail with 500: split the batch until the bad ids are isolated and skipped.
+// Some ids make a whole batch fail with 500: retry once, then split into chunks of 25 and skip
+// any chunk that still fails (logged), so the build always finishes in time.
 const achList = [];
 let achSkipped = 0;
-async function achBatch(ids) {
-  try { achList.push(...(await get(`${API}/achievements?ids=${ids.join(',')}`, 2)).data); }
-  catch (e) {
-    if (ids.length === 1) { achSkipped++; return; }
-    const h = Math.ceil(ids.length / 2);
-    await achBatch(ids.slice(0, h)); await achBatch(ids.slice(h));
+for (let i = 0; i < achIds.length; i += 200) {
+  const ids = achIds.slice(i, i + 200);
+  try { achList.push(...(await get(`${API}/achievements?ids=${ids.join(',')}`, 1)).data); }
+  catch {
+    for (let j = 0; j < ids.length; j += 25) {
+      try { achList.push(...(await get(`${API}/achievements?ids=${ids.slice(j, j + 25).join(',')}`, 0)).data); }
+      catch { achSkipped += ids.slice(j, j + 25).length; }
+    }
   }
   await sleep(250);
 }
-for (let i = 0; i < achIds.length; i += 200) await achBatch(achIds.slice(i, i + 200));
 console.log('achievements', achList.length, 'skipped', achSkipped);
 const { ach, achFor } = linkAchievements(achList, treeIds(tree));
 const bitItems = [...new Set(Object.values(ach).flatMap((a) => a.bits.filter((b) => b[0] === 'i').map((b) => b[1])))].filter((id) => !info.has(id));

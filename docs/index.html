@@ -74,13 +74,13 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&
 const item = (x) => `<td><div class="item">${x.icon ? `<img src="${esc(x.icon)}" alt="" loading="lazy">` : ''}<span>${esc(x.name)}</span></div></td>`;
 
 const views = {
-  crafts: { head: ['Item', 'Discipline', 'Cost', 'Sells for', 'Profit', 'ROI', 'Buy orders'],
+  crafts: { head: ['Item', 'Discipline', 'Cost', 'Sells for', 'Profit', 'ROI', 'Sold/day'],
     row: (x) => `${item(x)}<td>${esc(x.disciplines.join(', '))} ${x.rating}${x.needs_sheet ? ' <span class="tag">(recipe sheet)</span>' : ''}</td>
       <td class="num">${coins(x.cost)}</td><td class="num">${coins(x.revenue)}</td><td class="num profit">${coins(x.profit)}</td>
-      <td class="num">${pct(x.roi)}</td><td class="num">${x.demand.toLocaleString()}</td>` },
-  flips: { head: ['Item', 'Buy at', 'Sell at', 'Profit', 'ROI', 'Buy orders', 'Listings'],
+      <td class="num">${pct(x.roi)}</td><td class="num">${(x.sold ?? 0).toLocaleString()}</td>` },
+  flips: { head: ['Item', 'Buy at', 'Sell at', 'Profit', 'ROI', 'Sold/day', 'Bought/day'],
     row: (x) => `${item(x)}<td class="num">${coins(x.buy)}</td><td class="num">${coins(x.sell)}</td><td class="num profit">${coins(x.profit)}</td>
-      <td class="num">${pct(x.roi)}</td><td class="num">${x.demand.toLocaleString()}</td><td class="num">${x.supply.toLocaleString()}</td>` },
+      <td class="num">${pct(x.roi)}</td><td class="num">${(x.sold ?? 0).toLocaleString()}</td><td class="num">${(x.bought ?? 0).toLocaleString()}</td>` },
 };
 
 let data;

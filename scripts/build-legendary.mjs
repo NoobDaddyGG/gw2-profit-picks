@@ -33,7 +33,9 @@ for (const row of wikiRows) {
   mf++;
 }
 const { recipes, leaves } = closure(legendaries, map);
-const info = await names([...new Set([...legendaries, ...Object.keys(recipes).map(Number), ...leaves.filter((x) => typeof x === 'number')])]);
+const allIds = [...new Set([...legendaries, ...Object.keys(recipes).map(Number), ...leaves])].filter((x) => Number.isInteger(x) && x > 0);
+console.log('ids to name', allIds.length);
+const info = await names(allIds);
 
 const noRecipe = legendaries.filter((id) => !recipes[id]);
 const out = {

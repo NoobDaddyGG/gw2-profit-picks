@@ -53,7 +53,10 @@ export function collectHoldings({ materials = [], bank = [], shared = [], wallet
 // Walk the recipe tree from the legendary down. At every node, use what the account already
 // holds first (a finished gift counts before its raw materials), then craft the rest.
 // Each legendary gets its own copy of the holdings so plans don't steal from each other.
-export function plan(rootId, recipes, holdings, pickRecipe = defaultPick) {
+// Optional prices: Map(id -> instant-buy price in copper). With prices, an item that is
+// cheaper to buy than to craft (after counting what the account already holds) is bought.
+export function plan(rootId, recipes, holdings, pickRecipe = defaultPick, prices = null) {
+  const cost = prices ? unitCosts(recipes, prices) : null;
   const pool = new Map([...holdings].map(([id, e]) => [id, e.total]));
   const used = new Map();     // id -> count taken from the account
   const missing = new Map();  // id -> count still needed (leaves only)
@@ -70,7 +73,12 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick) {
     // Skip loops such as Mystic Forge material promotion (T6 needs T6): buy those instead.
     const next = new Set(path).add(id);
     const ok = path.size < 14 && (recipes[id] || []).filter((x) => !x.ing.some(([i]) => next.has(i)));
-    const r = ok && ok.length && pickRecipe(ok);
+    let r = ok && ok.length && pickRecipe(ok);
+    if (r && cost && !root && prices.has(id)) {
+      const crafts = Math.ceil(rest / (r.out || 1));
+      const craft = r.ing.reduce((s, [i, c]) => s + Math.max(0, c * crafts - (pool.get(i) || 0)) * (cost(i) || 0), 0);
+      if (rest * prices.get(id) <= craft) r = null; // buying is cheaper
+    }
     if (!r) { missing.set(id, (missing.get(id) || 0) + rest); return; }
     const crafts = Math.ceil(rest / (r.out || 1));
     for (const [ing, c] of r.ing) need(ing, c * crafts, next, false);
@@ -78,6 +86,26 @@ export function plan(rootId, recipes, holdings, pickRecipe = defaultPick) {
   };
   need(rootId, 1, new Set(), true);
   return { used, missing, steps };
+}
+
+// Cheapest gold cost of one unit: buy it, or craft it from the cheapest ingredients.
+// Account-bound items with no price and no recipe (gifts from rewards) cost 0 gold: they are time, not gold.
+export function unitCosts(recipes, prices) {
+  const memo = new Map();
+  const cost = (id, path = new Set()) => {
+    if (memo.has(id)) return memo.get(id);
+    if (path.has(id)) return Infinity;
+    const next = new Set(path).add(id);
+    let best = prices.has(id) ? prices.get(id) : Infinity;
+    for (const r of recipes[id] || []) {
+      const c = r.ing.reduce((s, [i, n]) => s + n * cost(i, next), 0) / (r.out || 1);
+      if (c < best) best = c;
+    }
+    if (best === Infinity && !prices.has(id) && !(recipes[id] || []).length) best = 0;
+    if (!path.size || best !== Infinity) memo.set(id, best);
+    return best;
+  };
+  return (id) => cost(id);
 }
 
 // Prefer normal crafting over the Mystic Forge when both exist (fewer random outcomes).

@@ -48,6 +48,8 @@ const out = {
   recipes,
   items: Object.fromEntries([...info].map(([id, v]) => [id, { n: v.name, i: v.icon, r: v.rarity }])),
 };
+// Currency names (wallet ingredients are 'c<id>') so the page can label karma, shards, etc.
+for (const c of await get(`${API}/currencies?ids=all`)) out.items[`c${c.id}`] = { n: c.name, i: c.icon };
 await mkdir(new URL('../docs/legendary/', import.meta.url), { recursive: true });
 await writeFile(new URL('../docs/legendary/recipes.json', import.meta.url), JSON.stringify(out));
 console.log(JSON.stringify({ ...out.sources, legendaries: legendaries.length, with_tree: legendaries.length - noRecipe.length, tree_items: Object.keys(recipes).length, leaves: leaves.length }));

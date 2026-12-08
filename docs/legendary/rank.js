@@ -1,5 +1,5 @@
 // Ranks every legendary for one account: days to finish first (time gates), then gold.
-import { plan, unitCosts } from './planner.js?v=7';
+import { plan, unitCosts } from './planner.js?v=8';
 
 // Time gates, matched by item name. Rates are per account and are estimates for a regular player.
 // daily: crafting limit per day. perDay: typical earn rate per day. Leaves with no price and
@@ -19,11 +19,23 @@ const DAY = (g, n) => Math.ceil(g.daily ? n / g.daily : n / g.perDay);
 
 // data: recipes.json; holdings/owned from readAccount; prices: Map(id -> copper).
 // Achievement chain for an item: the achievements that reward it plus all prerequisites, prerequisites first.
-export function achChain(data, itemId) {
+// If several achievements reward the item, the caller picks one chain (see bestChain).
+export function achChain(data, achId) {
   const out = [], seen = new Set();
   const add = (a) => { if (seen.has(a) || !data.ach?.[a]) return; seen.add(a); for (const p of data.ach[a].pre) add(p); out.push(a); };
-  for (const a of data.achFor?.[itemId] || []) add(a);
+  add(achId);
   return out;
+}
+
+// The route with the most progress (ties: fewest steps).
+export function bestChain(data, itemId, progress) {
+  let best = null;
+  for (const a of data.achFor?.[itemId] || []) {
+    const chain = achChain(data, a).map((id) => ({ id, ...achProgress(data, id, progress) }));
+    const done = chain.reduce((s, c) => s + c.current, 0), total = chain.reduce((s, c) => s + c.max, 0);
+    if (!best || done / total > best.done / best.total || (done / total === best.done / best.total && total < best.total)) best = { chain, done, total };
+  }
+  return best;
 }
 
 // Progress of one achievement: { done, current, max }. progress = Map from /v2/account/achievements or null.
@@ -46,10 +58,7 @@ export function rankAll(data, holdings, owned, prices, progress = null) {
     for (const [i, n] of p.missing) {
       const g = GATES[name(i)];
       if (g) blockers.push({ id: i, need: n, why: g.why, days: DAY(g, n) });
-      else if (data.achFor?.[i]) {
-        const chain = achChain(data, i).map((a) => ({ id: a, ...achProgress(data, a, progress) }));
-        collections.push({ id: i, need: n, chain, done: chain.reduce((s, c) => s + c.current, 0), total: chain.reduce((s, c) => s + c.max, 0) });
-      }
+      else if (data.achFor?.[i] && !prices.has(i)) collections.push({ id: i, need: n, ...bestChain(data, i, progress) });
       else if (i === 'c1') { gold += n; needValue += n; }
       else if (prices.has(i)) { gold += n * prices.get(i); needValue += n * prices.get(i); }
       else if (typeof i === 'string') currencies.push({ id: i, need: n });

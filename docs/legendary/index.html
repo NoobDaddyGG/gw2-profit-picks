@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legendary Planner</title>
+<meta name="description" content="Paste a GW2 API key and see which legendary your account is closest to: days to finish, gold still needed, and step-by-step instructions.">
+<style>
+  :root { --bg:#f7f5f0; --card:#fff; --ink:#1d1b16; --muted:#6b665a; --gold:#a8861a; --line:#e4dfd3; --good:#2f7d32; --warn:#b5562b; --chip:#f1ece0; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#15140f; --card:#1f1d17; --ink:#eeeadf; --muted:#a39d8c; --gold:#d9b64a; --line:#353127; --good:#6cc070; --warn:#e08a5f; --chip:#2a2720; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin:0; font-size: 28px; } h1 span { color: var(--gold); }
+  h2 { font-size: 18px; margin: 0 0 8px; } h3 { font-size: 15px; margin: 16px 0 6px; color: var(--gold); }
+  a { color: var(--gold); }
+  .sub { color: var(--muted); margin: 4px 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:20px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input[type=password], input[type=search] { flex:1 1 280px; min-width:0; padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
+  button { border:1px solid var(--gold); background:var(--gold); color:#fff; padding:9px 16px; border-radius:8px; cursor:pointer; font:inherit; font-weight:600; }
+  button.ghost { background:transparent; color:var(--gold); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .note { color:var(--muted); font-size:13px; margin:8px 0 0; }
+  .err { color:var(--warn); font-weight:600; }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse: collapse; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight:500; font-size: 13px; white-space:nowrap; }
+  td.num, th.num { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+  tbody.rank tr { cursor:pointer; } tbody.rank tr:hover { background: var(--chip); }
+  tbody.rank tr.sel { background: var(--chip); outline: 2px solid var(--gold); }
+  .item { display:inline-flex; align-items:center; gap:6px; }
+  .item img { width:24px; height:24px; border-radius:4px; }
+  .bar { height:6px; background:var(--line); border-radius:3px; min-width:60px; margin-top:4px; }
+  .bar i { display:block; height:100%; background:var(--good); border-radius:3px; }
+  .chip { display:inline-block; padding:1px 8px; border-radius:10px; background:var(--chip); font-size:12px; color:var(--muted); white-space:nowrap; }
+  .chip.owned { color: var(--good); } .chip.warn { color: var(--warn); }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .hide-sm { display:none; } }
+  ol.steps { padding-left: 22px; margin: 0; } ol.steps li { margin-bottom: 6px; }
+  .coin-g { color:#c9a227; } .coin-s { color:#8a8f98; } .coin-c { color:#a05a2c; }
+  footer { color:var(--muted); font-size:13px; margin-top:24px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Legendary <span>Planner</span></h1>
+  <p class="sub">Which legendary is your account closest to? Ranked by days to finish (daily crafts and time gates), then by gold still needed, using everything you already own.</p>
+
+  <section class="card">
+    <h2>Your account</h2>
+    <div class="row">
+      <input id="key" type="password" autocomplete="off" placeholder="Paste a GW2 API key" aria-label="GW2 API key">
+      <button id="go">Plan my account</button>
+      <button id="browse" class="ghost">Browse without a key</button>
+    </div>
+    <label class="note"><input type="checkbox" id="remember"> Remember the key on this device</label>
+    <p class="note">The key stays in your browser and is only sent to the official GW2 API. It needs these permissions: account, inventories, characters, wallet (tradingpost is optional). Make one at <a href="https://account.arena.net/applications" target="_blank" rel="noopener">account.arena.net/applications</a>.</p>
+    <p id="status" class="note" aria-live="polite"></p>
+  </section>
+
+  <section class="card" id="listCard" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h2 id="listTitle">Ranking</h2>
+      <input id="filter" type="search" placeholder="Filter by name" aria-label="Filter legendaries" style="flex:0 1 240px">
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>Legendary</th><th class="num">Covered</th><th class="num">Days</th><th class="num">Gold to buy</th><th class="hide-sm">Main blocker</th></tr></thead>
+        <tbody class="rank" id="rows"></tbody>
+      </table>
+    </div>
+    <p class="note">Covered = share of the value already in your account. Days = longest time gate (daily crafts, map completion, reward tracks; estimates for a regular player). Items with an unknown source are listed in the detail view.</p>
+  </section>
+
+  <section class="card" id="detail" hidden></section>
+
+  <footer>
+    Prices: official Trading Post (instant buy). Recipes: official API and the <a href="https://wiki.guildwars2.com" target="_blank" rel="noopener">Guild Wars 2 Wiki</a> (Mystic Forge, vendors). Data updated <span id="updated">-</span>.
+    Open source: <a href="https://github.com/NoobDaddyGG/gw2-profit-picks" target="_blank" rel="noopener">GitHub</a>. Also see <a href="../">GW2 Profit Picks</a>.
+    Not affiliated with ArenaNet.
+  </footer>
+</main>
+<script type="module">
+import { readAccount, locations } from './planner.js';
+import { rankAll, fetchPrices } from './rank.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let data, prices, rows = [], account = null;
+
+const store = { get: () => { try { return localStorage.getItem('gw2key') || ''; } catch { return ''; } },
+  set: (v) => { try { v ? localStorage.setItem('gw2key', v) : localStorage.removeItem('gw2key'); } catch {} } };
+const saved = store.get();
+if (saved) { $('key').value = saved; $('remember').checked = true; }
+
+function coins(c) {
+  c = Math.round(c || 0);
+  const g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, k = c % 100;
+  const parts = [];
+  if (g) parts.push(`<span class="coin-g">${g.toLocaleString()}g</span>`);
+  if (s || g) parts.push(`<span class="coin-s">${s}s</span>`);
+  if (!g) parts.push(`<span class="coin-c">${k}c</span>`);
+  return parts.join(' ');
+}
+const name = (id) => data.items[id]?.n || String(id);
+const icon = (id) => data.items[id]?.i ? `<img src="${esc(data.items[id].i)}" alt="" loading="lazy">` : '';
+const wiki = (id) => `https://wiki.guildwars2.com/wiki/Special:Search/${encodeURIComponent(name(id))}`;
+const item = (id, n) => `<span class="item">${icon(id)}<a href="${wiki(id)}" target="_blank" rel="noopener">${n ? `${n.toLocaleString()} × ` : ''}${esc(name(id))}</a></span>`;
+const status = (msg, err) => { $('status').innerHTML = err ? `<span class="err">${esc(msg)}</span>` : esc(msg); };
+
+async function load() {
+  if (data) return;
+  status('Loading recipes and Trading Post prices...');
+  data = await fetch('recipes.json').then((r) => r.json());
+  $('updated').textContent = new Date(data.updated).toLocaleDateString();
+  prices = await fetchPrices(data);
+}
+
+async function run(withKey) {
+  const btns = [$('go'), $('browse')];
+  btns.forEach((b) => (b.disabled = true));
+  try {
+    await load();
+    const key = $('key').value.trim();
+    if (withKey) {
+      if (!key) throw new Error('Paste an API key first.');
+      store.set($('remember').checked ? key : '');
+      status('Reading your account (bank, materials, bags, wallet)...');
+      account = await readAccount(key);
+    } else account = { holdings: new Map(), ownedLegendaries: new Set() };
+    rows = rankAll(data, account.holdings, account.ownedLegendaries, prices);
+    $('listTitle').textContent = withKey ? 'Your ranking' : 'Ranking for an empty account';
+    status(withKey ? `Done. ${account.holdings.size.toLocaleString()} different items found in your account.` : 'Showing costs from zero. Paste a key to rank by what you own.');
+    draw();
+    $('listCard').hidden = false;
+    $('detail').hidden = true;
+    if (typeof goatcounter !== 'undefined' && goatcounter.count) goatcounter.count({ path: withKey ? 'legendary-planned' : 'legendary-browse', event: true });
+  } catch (e) {
+    status(/Failed to fetch|NetworkError/.test(e.message) ? 'Could not reach the GW2 API. Check the key and try again.' : e.message, true);
+  } finally { btns.forEach((b) => (b.disabled = false)); }
+}
+
+function draw() {
+  const f = $('filter').value.trim().toLowerCase();
+  $('rows').innerHTML = rows.map((r, i) => ({ r, i })).filter(({ r }) => !f || r.name.toLowerCase().includes(f)).map(({ r, i }) => {
+    const top = r.blockers[0];
+    const blocker = r.owned ? '<span class="chip owned">Already unlocked</span>'
+      : top ? `<span class="chip ${top.days === null ? 'warn' : ''}">${esc(name(top.id))}${top.days ? ` · ${top.days}d` : ''}</span>` : '<span class="chip owned">None</span>';
+    const pct = Math.round(r.covered * 100);
+    return `<tr data-i="${i}"><td>${i + 1}</td><td>${item(r.id)}</td><td class="num">${pct}%<div class="bar"><i style="width:${pct}%"></i></div></td><td class="num">${r.days || '-'}</td><td class="num">${coins(r.gold)}</td><td class="hide-sm">${blocker}</td></tr>`;
+  }).join('');
+}
+
+function stepText(s) {
+  const ing = (s.ing || []).map(([id, n]) => `${(n * s.crafts).toLocaleString()} ${esc(name(id))}`).join(', ');
+  const made = s.crafts * (s.out || 1);
+  if (s.src === 'vendor') return `Buy ${made.toLocaleString()} × ${item(s.id)} from ${esc(s.vendor || 'a vendor')} for ${ing}.`;
+  if (s.src === 'mf') return `Mystic Forge: combine ${ing} → ${item(s.id, made)}${s.crafts > 1 ? ` (${s.crafts} times)` : ''}.`;
+  const who = s.disc?.length ? ` (${esc(s.disc.join(' / '))}${s.rating ? ` ${s.rating}` : ''})` : '';
+  return `Craft ${item(s.id, made)}${who} from ${ing}.`;
+}
+
+function detail(r) {
+  const p = r.plan;
+  const have = [...p.used].sort((a, b) => b[1] - a[1]).map(([id, n]) => {
+    const where = locations(id, account.holdings).map((l) => `${esc(l.where)} ${l.count.toLocaleString()}`).join(', ');
+    return `<tr><td>${item(id, n)}</td><td class="note">${where}</td></tr>`;
+  }).join('') || '<tr><td class="note">Nothing yet.</td></tr>';
+  const buy = [...p.missing].filter(([id]) => prices.has(id)).sort((a, b) => b[1] * prices.get(b[0]) - a[1] * prices.get(a[0]))
+    .map(([id, n]) => `<tr><td>${item(id, n)}</td><td class="num">${coins(n * prices.get(id))}</td></tr>`).join('');
+  const coin = p.missing.get('c1');
+  const cur = r.currencies.map((c) => `<li>${item(c.id, c.need)}</li>`).join('');
+  const gates = r.blockers.map((b) => `<li>${item(b.id, b.need)}: ${esc(b.why)}${b.days ? ` (about ${b.days} days)` : ''}</li>`).join('');
+  $('detail').innerHTML = `
+    <div class="row" style="justify-content:space-between"><h2>${item(r.id)}</h2>
+      <span class="chip">${Math.round(r.covered * 100)}% covered · ${r.days || 0} days · ${coins(r.gold)}</span></div>
+    ${r.owned ? '<p class="chip owned">You have already unlocked this one in the legendary armory.</p>' : ''}
+    <div class="grid">
+      <div><h3>You have</h3><div class="scroll"><table><tbody>${have}</tbody></table></div></div>
+      <div>
+        <h3>You still need: time gates and earned items</h3><ul>${gates || '<li class="note">None.</li>'}</ul>
+        ${cur ? `<h3>You still need: currencies</h3><ul>${cur}</ul>` : ''}
+        <h3>You still need: buy on the Trading Post</h3>
+        <div class="scroll"><table><tbody>${buy || '<tr><td class="note">Nothing to buy.</td></tr>'}${coin ? `<tr><td>Coin for vendors</td><td class="num">${coins(coin)}</td></tr>` : ''}</tbody></table></div>
+      </div>
+    </div>
+    <h3>Step by step</h3>
+    <ol class="steps">${p.steps.map((s) => `<li>${stepText(s)}</li>`).join('')}</ol>
+    <p class="note">Steps run from the smallest parts up to the legendary. Items you already hold are used first, so their steps are skipped.</p>`;
+  $('detail').hidden = false;
+  $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+$('go').onclick = () => run(true);
+$('browse').onclick = () => run(false);
+$('key').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(true); });
+$('remember').onchange = () => { if (!$('remember').checked) store.set(''); };
+$('filter').oninput = draw;
+$('rows').onclick = (e) => {
+  const tr = e.target.closest('tr[data-i]');
+  if (!tr || e.target.closest('a')) return;
+  document.querySelectorAll('tbody.rank tr.sel').forEach((x) => x.classList.remove('sel'));
+  tr.classList.add('sel');
+  detail(rows[Number(tr.dataset.i)]);
+};
+</script>
+<script data-goatcounter="https://noobdaddygg.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
